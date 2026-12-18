@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { computeInvoiceBalance, computeLateFee, computeNextInvoiceStatus } from '@/lib/finance';
+import { computeInvoiceBalance, computeLateFee, computeNextInvoiceStatus } from '@shared/lib/finance';
 
 describe('Phase 3 — Fees, Invoicing & Payment Security', () => {
   it('calculates remaining balance and partial/paid/overdue invoice statuses accurately', () => {

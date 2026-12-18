@@ -2,17 +2,18 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ResidentFoodPage } from '@/pages/resident/ResidentFoodPage';
+import { ResidentFoodPage } from '@resident/pages/ResidentFoodPage';
 
-vi.mock('@/contexts/AuthContext', () => ({
+vi.mock('@shared/contexts/AuthContext', () => ({
   useAuth: () => ({
     activeTenant: { id: 't-1', name: 'Sunrise Hostel', settings: {} },
     user: { id: 'u-res-1' },
     profile: { full_name: 'Riya Patel' },
+    isPreviewMode: false,
   }),
 }));
 
-vi.mock('@/hooks/useResidentContext', () => ({
+vi.mock('@resident/hooks/useResidentContext', () => ({
   useResidentContext: () => ({
     isLoading: false,
     data: {

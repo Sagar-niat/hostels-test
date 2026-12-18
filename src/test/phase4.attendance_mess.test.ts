@@ -5,7 +5,7 @@ import {
   computeKitchenMealCounts,
   deriveResidentPresenceMap,
   isBeforeMealCutoff,
-} from '@/lib/attendanceMess';
+} from '@shared/lib/attendanceMess';
 
 describe('Phase 4 — Attendance Event History & Mess Counting Logic', () => {
   it('derives resident inside/outside presence from latest event without overwriting history', () => {

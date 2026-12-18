@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { REPORT_CATALOG } from '@/lib/reports';
+import { REPORT_CATALOG } from '@shared/lib/reports';
 
 describe('Phase 7 — Reports Catalog & DB-Enforced Plan Limits', () => {
   it('exposes all 11 required commercial SaaS report modules', () => {

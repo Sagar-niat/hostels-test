@@ -1,8 +1,14 @@
 import type { Config } from 'tailwindcss';
 
+const rootDir = __dirname.replace(/\\/g, '/');
+
 const config: Config = {
   darkMode: ['class'],
-  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  content: [
+    `${rootDir}/apps/*/index.html`,
+    `${rootDir}/apps/*/src/**/*.{ts,tsx}`,
+    `${rootDir}/packages/shared/src/**/*.{ts,tsx}`,
+  ],
   theme: {
     extend: {
       colors: {

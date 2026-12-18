@@ -6,13 +6,17 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@shared': path.resolve(__dirname, './packages/shared/src'),
+      '@admin': path.resolve(__dirname, './apps/admin/src'),
+      '@resident': path.resolve(__dirname, './apps/resident/src'),
+      '@super-admin': path.resolve(__dirname, './apps/super-admin/src'),
+      '@': path.resolve(__dirname, './apps/resident/src'),
     },
   },
   test: {
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/test/**/*.test.{ts,tsx}'],
   },
 });

@@ -1,13 +1,20 @@
 {
-  "name": "hostel-os",
+  "name": "hostel-os-monorepo",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "lint": "eslint .",
-    "preview": "vite preview",
+    "dev:admin": "npm --workspace=@hostel-os/admin run dev",
+    "dev:resident": "npm --workspace=@hostel-os/resident run dev",
+    "dev:super-admin": "npm --workspace=@hostel-os/super-admin run dev",
+    "build:admin": "npm --workspace=@hostel-os/admin run build",
+    "build:resident": "npm --workspace=@hostel-os/resident run build",
+    "build:super-admin": "npm --workspace=@hostel-os/super-admin run build",
+    "build": "npm run build:admin && npm run build:resident && npm run build:super-admin",
     "test": "vitest run",
     "test:watch": "vitest"
   },

@@ -5,14 +5,14 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { getDefaultRouteForRole, getPortalForRole, hasRolePermission } from '@/lib/rbac';
-import { SignInPage } from '@/pages/auth/SignInPage';
-import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
-import type { AppRole, Tenant, UserRoleAssignment } from '@/types/database';
+import { getDefaultRouteForRole, getPortalForRole, hasRolePermission } from '@shared/lib/rbac';
+import { SignInPage } from '@shared/auth/SignInPage';
+import { ProtectedPortalRoute } from '@shared/auth/ProtectedPortalRoute';
+import type { AppRole, Tenant, UserRoleAssignment } from '@shared/types/database';
 
 const mockUseAuth = vi.fn();
 
-vi.mock('@/contexts/AuthContext', () => ({
+vi.mock('@shared/contexts/AuthContext', () => ({
   useAuth: () => mockUseAuth(),
 }));
 
@@ -84,11 +84,11 @@ describe('Phase 1 — RBAC & Portal Isolation', () => {
     mockUseAuth.mockReturnValue(makeAuthState({ user: null }));
 
     render(
-      <MemoryRouter initialEntries={['/admin']}>
+      <MemoryRouter initialEntries={['/']}>
         <Routes>
           <Route path="/login" element={<div>Login View</div>} />
-          <Route element={<ProtectedRoute portal="admin" />}>
-            <Route path="/admin" element={<div>Admin View</div>} />
+          <Route element={<ProtectedPortalRoute portal="admin" />}>
+            <Route path="/" element={<div>Admin View</div>} />
           </Route>
         </Routes>
       </MemoryRouter>,
@@ -140,11 +140,11 @@ describe('Phase 1 — RBAC & Portal Isolation', () => {
     );
 
     render(
-      <MemoryRouter initialEntries={['/admin']}>
+      <MemoryRouter initialEntries={['/']}>
         <Routes>
           <Route path="/unauthorized" element={<div>Unauthorized View</div>} />
-          <Route element={<ProtectedRoute portal="admin" />}>
-            <Route path="/admin" element={<div>Admin View</div>} />
+          <Route element={<ProtectedPortalRoute portal="admin" />}>
+            <Route path="/" element={<div>Admin View</div>} />
           </Route>
         </Routes>
       </MemoryRouter>,
@@ -196,11 +196,11 @@ describe('Phase 1 — RBAC & Portal Isolation', () => {
     );
 
     render(
-      <MemoryRouter initialEntries={['/admin']}>
+      <MemoryRouter initialEntries={['/']}>
         <Routes>
           <Route path="/tenant-status" element={<div>Tenant Status View</div>} />
-          <Route element={<ProtectedRoute portal="admin" />}>
-            <Route path="/admin" element={<div>Admin View</div>} />
+          <Route element={<ProtectedPortalRoute portal="admin" />}>
+            <Route path="/" element={<div>Admin View</div>} />
           </Route>
         </Routes>
       </MemoryRouter>,
@@ -217,7 +217,7 @@ describe('Phase 1 — RBAC & Portal Isolation', () => {
     render(
       <QueryClientProvider client={qc}>
         <MemoryRouter>
-          <SignInPage />
+          <SignInPage portal="admin" appTitle="Hostel OS — Admin" appSubtitle="Hostel Operations" />
         </MemoryRouter>
       </QueryClientProvider>,
     );
