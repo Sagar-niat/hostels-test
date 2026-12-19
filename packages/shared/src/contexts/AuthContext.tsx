@@ -225,10 +225,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const refreshAuth = React.useCallback(async () => {
-    if (session?.user) {
-      await loadUserData(session.user.id);
+    if (!isSupabaseConfigured) return;
+    const { data } = await supabase.auth.getSession();
+    setSession(data.session ?? null);
+    if (data.session?.user) {
+      await loadUserData(data.session.user.id);
     }
-  }, [loadUserData, session]);
+  }, [loadUserData]);
 
   const signOut = React.useCallback(async () => {
     if (isPreviewMode) {

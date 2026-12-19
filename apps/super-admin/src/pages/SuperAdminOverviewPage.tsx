@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { Building2, Clock, CreditCard, LifeBuoy, ShieldCheck } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from '@shared/lib/supabase';
 import { useAuth } from '@shared/contexts/AuthContext';
 import { PREVIEW_SUPER_ADMIN_OVERVIEW } from '@shared/lib/previewData';
 import { formatDateTimeIN } from '@shared/lib/utils';
 import type { AuditLog, Tenant } from '@shared/types/database';
+import { Button } from '@shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@shared/ui/card';
 import { Badge } from '@shared/ui/badge';
 import { Alert } from '@shared/ui/alert';
@@ -107,11 +109,20 @@ export function SuperAdminOverviewPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">Platform Overview</h1>
-        <p className="text-sm text-muted-foreground">
-          Live SaaS control plane metrics queried directly from PostgreSQL.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Platform Overview</h1>
+          <p className="text-sm text-muted-foreground">
+            Live SaaS control plane metrics queried directly from PostgreSQL.
+          </p>
+        </div>
+        {data.pendingApprovals > 0 ? (
+          <Button asChild size="sm">
+            <Link to="/tenants">
+              Review {data.pendingApprovals} Pending Hostel Approval{data.pendingApprovals > 1 ? 's' : ''}
+            </Link>
+          </Button>
+        ) : null}
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

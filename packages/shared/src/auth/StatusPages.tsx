@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { Clock, ShieldAlert } from 'lucide-react';
 import { useAuth } from '@shared/contexts/AuthContext';
 import { getPortalAppUrl, getPortalForRole, ROLE_LABELS } from '@shared/lib/rbac';
@@ -44,21 +44,7 @@ export function TenantStatusPage({ allowHostelRegistration = false }: { allowHos
   const { activeTenant, refreshAuth, signOut } = useAuth();
 
   if (activeTenant?.status === 'active') {
-    return (
-      <main id="main-content" className="flex min-h-dvh items-center justify-center bg-background p-4">
-        <Card className="w-full max-w-md">
-          <CardHeader>
-            <CardTitle>Hostel Approved</CardTitle>
-            <CardDescription>{activeTenant.name} is now active.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild className="w-full">
-              <Link to="/">Open Workspace</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </main>
-    );
+    return <Navigate to="/" replace />;
   }
 
   const isSuspended = activeTenant?.status === 'suspended';

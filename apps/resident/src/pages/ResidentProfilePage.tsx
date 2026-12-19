@@ -6,6 +6,8 @@ import { isSupabaseConfigured, supabase } from '@shared/lib/supabase';
 import { formatDateIN } from '@shared/lib/utils';
 import { Button } from '@shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@shared/ui/card';
+import { Input } from '@shared/ui/input';
+import { Label } from '@shared/ui/label';
 import { Alert } from '@shared/ui/alert';
 
 export function ResidentProfilePage() {
@@ -18,6 +20,9 @@ export function ResidentProfilePage() {
   const [emailEnabled, setEmailEnabled] = React.useState(true);
   const [whatsappEnabled, setWhatsappEnabled] = React.useState(false);
   const [feedback, setFeedback] = React.useState<string | null>(null);
+  const [newPassword, setNewPassword] = React.useState('');
+  const [confirmPassword, setConfirmPassword] = React.useState('');
+  const [passwordFeedback, setPasswordFeedback] = React.useState<{ type: 'success' | 'destructive'; text: string } | null>(null);
 
   const prefQuery = useQuery({
     queryKey: ['resident_notif_prefs', user?.id, isPreviewMode],
@@ -60,6 +65,33 @@ export function ResidentProfilePage() {
     onSuccess: () => {
       setFeedback('Notification preferences saved.');
       void queryClient.invalidateQueries({ queryKey: ['resident_notif_prefs'] });
+    },
+  });
+
+  const changePasswordMutation = useMutation({
+    mutationFn: async () => {
+      if (newPassword.length < 8) {
+        throw new Error('New password must be at least 8 characters.');
+      }
+      if (newPassword !== confirmPassword) {
+        throw new Error('Passwords do not match.');
+      }
+      const { error } = await supabase.auth.updateUser({
+        password: newPassword,
+        data: { must_change_password: false },
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordFeedback({ type: 'success', text: 'Your password has been updated.' });
+    },
+    onError: (err) => {
+      setPasswordFeedback({
+        type: 'destructive',
+        text: err instanceof Error ? err.message : 'Unable to update password.',
+      });
     },
   });
 
@@ -155,6 +187,46 @@ export function ResidentProfilePage() {
           </label>
           <Button size="lg" className="w-full" disabled={savePrefsMutation.isPending} onClick={() => savePrefsMutation.mutate()}>
             Save Preferences
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="p-4 pb-2">
+          <CardTitle className="text-base">Change Account Password</CardTitle>
+          <CardDescription>Update the password you use with your mobile number to sign in.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3 p-4 pt-0">
+          {passwordFeedback ? <Alert variant={passwordFeedback.type}>{passwordFeedback.text}</Alert> : null}
+          <div className="space-y-1.5">
+            <Label htmlFor="profile-new-password">New Password</Label>
+            <Input
+              id="profile-new-password"
+              type="password"
+              autoComplete="new-password"
+              placeholder="Minimum 8 characters"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="profile-confirm-password">Confirm New Password</Label>
+            <Input
+              id="profile-confirm-password"
+              type="password"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+            />
+          </div>
+          <Button
+            size="lg"
+            variant="outline"
+            className="w-full"
+            disabled={!newPassword || !confirmPassword || changePasswordMutation.isPending}
+            onClick={() => changePasswordMutation.mutate()}
+          >
+            {changePasswordMutation.isPending ? 'Updating...' : 'Update Password'}
           </Button>
         </CardContent>
       </Card>

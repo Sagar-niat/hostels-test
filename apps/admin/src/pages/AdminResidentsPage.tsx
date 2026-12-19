@@ -1,8 +1,10 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRightLeft, LogOut, Plus, Search, Upload, Users } from 'lucide-react';
+import { ArrowRightLeft, KeyRound, LogOut, Plus, Search, Upload, Users } from 'lucide-react';
 import { useAuth } from '@shared/contexts/AuthContext';
 import { isSupabaseConfigured, supabase } from '@shared/lib/supabase';
+import { getPortalAppUrl } from '@shared/lib/rbac';
+import { getDefaultResidentPassword, normalizeIndianMobile } from '@shared/lib/residentAuth';
 import {
   PREVIEW_BEDS,
   PREVIEW_BRANCHES,
@@ -58,10 +60,16 @@ export function AdminResidentsPage() {
   const [institution, setInstitution] = React.useState('');
   const [guardianName, setGuardianName] = React.useState('');
   const [guardianPhone, setGuardianPhone] = React.useState('');
+  const [defaultPassword, setDefaultPassword] = React.useState('');
   const [selectedBedId, setSelectedBedId] = React.useState('');
   const [rent, setRent] = React.useState('');
   const [deposit, setDeposit] = React.useState('');
   const [photoFile, setPhotoFile] = React.useState<File | null>(null);
+  const [issuedCreds, setIssuedCreds] = React.useState<{
+    name: string;
+    mobile: string;
+    password: string;
+  } | null>(null);
 
   // Transfer & Checkout dialogs
   const [transferTarget, setTransferTarget] = React.useState<Resident | null>(null);
@@ -148,6 +156,12 @@ export function AdminResidentsPage() {
     mutationFn: async () => {
       const opt = availableBedOptions.find((o) => o.bedId === selectedBedId);
       if (!opt) throw new Error('Please select an available bed.');
+      const mobile10 = normalizeIndianMobile(phone);
+      if (!mobile10) {
+        throw new Error('Enter a valid 10-digit Indian mobile number (e.g., 9876543210).');
+      }
+      const initialPassword =
+        defaultPassword.trim().length >= 8 ? defaultPassword.trim() : getDefaultResidentPassword(mobile10);
       const tenantId = activeTenant!.id;
 
       const { data: residentId, error } = await supabase.rpc('admit_resident', {
@@ -155,7 +169,7 @@ export function AdminResidentsPage() {
         p_branch_id: opt.branchId,
         p_bed_id: opt.bedId,
         p_full_name: fullName.trim(),
-        p_phone: phone.trim(),
+        p_phone: mobile10,
         p_email: email.trim() || null,
         p_course_or_occupation: course.trim(),
         p_institution_or_employer: institution.trim(),
@@ -176,9 +190,40 @@ export function AdminResidentsPage() {
           await supabase.from('residents').update({ photo_path: storagePath }).eq('id', residentId);
         }
       }
+
+      const { data: inviteRes, error: inviteErr } = await supabase.functions.invoke('invite-member', {
+        body: {
+          tenant_id: tenantId,
+          branch_id: opt.branchId,
+          resident_id: residentId,
+          full_name: fullName.trim(),
+          phone: mobile10,
+          email: email.trim() || null,
+          role: 'resident',
+          default_password: initialPassword,
+          reset_password: true,
+        },
+      });
+      if (inviteErr || (inviteRes as { error?: string } | null)?.error) {
+        throw new Error(
+          (inviteRes as { error?: string } | null)?.error ||
+            inviteErr?.message ||
+            'Resident admitted, but portal login setup failed. Use Reset Login on the resident row.',
+        );
+      }
+
+      return {
+        name: fullName.trim(),
+        mobile: mobile10,
+        password: (inviteRes as { default_password?: string } | null)?.default_password ?? initialPassword,
+      };
     },
-    onSuccess: () => {
-      setFeedback({ type: 'success', text: 'Resident admitted and bed allocated.' });
+    onSuccess: (creds) => {
+      setIssuedCreds(creds);
+      setFeedback({
+        type: 'success',
+        text: `Resident admitted and portal login enabled for mobile ${creds.mobile}.`,
+      });
       setAdmitOpen(false);
       setFullName('');
       setPhone('');
@@ -187,6 +232,7 @@ export function AdminResidentsPage() {
       setInstitution('');
       setGuardianName('');
       setGuardianPhone('');
+      setDefaultPassword('');
       setSelectedBedId('');
       setPhotoFile(null);
       void queryClient.invalidateQueries({ queryKey: ['admin_residents'] });
@@ -195,6 +241,50 @@ export function AdminResidentsPage() {
     },
     onError: (err) => {
       setFeedback({ type: 'destructive', text: err instanceof Error ? err.message : 'Admission failed' });
+    },
+  });
+
+  const provisionPortalMutation = useMutation({
+    mutationFn: async (res: Resident) => {
+      const mobile10 = normalizeIndianMobile(res.phone);
+      if (!mobile10) {
+        throw new Error('Resident does not have a valid 10-digit Indian mobile number.');
+      }
+      const initialPassword = getDefaultResidentPassword(mobile10);
+      const { data, error } = await supabase.functions.invoke('invite-member', {
+        body: {
+          tenant_id: activeTenant!.id,
+          branch_id: res.branch_id,
+          resident_id: res.id,
+          full_name: res.full_name,
+          phone: mobile10,
+          email: res.email || null,
+          role: 'resident',
+          default_password: initialPassword,
+          reset_password: true,
+        },
+      });
+      if (error || (data as { error?: string } | null)?.error) {
+        throw new Error(
+          (data as { error?: string } | null)?.error || error?.message || 'Unable to provision resident login.',
+        );
+      }
+      return {
+        name: res.full_name,
+        mobile: mobile10,
+        password: (data as { default_password?: string } | null)?.default_password ?? initialPassword,
+      };
+    },
+    onSuccess: (creds) => {
+      setIssuedCreds(creds);
+      setFeedback({
+        type: 'success',
+        text: `Resident portal password reset to default for mobile ${creds.mobile}.`,
+      });
+      void queryClient.invalidateQueries({ queryKey: ['admin_residents'] });
+    },
+    onError: (err) => {
+      setFeedback({ type: 'destructive', text: err instanceof Error ? err.message : 'Unable to provision login' });
     },
   });
 
@@ -279,6 +369,31 @@ export function AdminResidentsPage() {
       </div>
 
       {feedback ? <Alert variant={feedback.type}>{feedback.text}</Alert> : null}
+
+      {issuedCreds ? (
+        <Alert variant="info" title={`Resident Portal Login Ready — ${issuedCreds.name}`}>
+          <div className="mt-1 space-y-1 text-sm">
+            <p>
+              <strong>Resident Portal:</strong>{' '}
+              <a
+                href={getPortalAppUrl('resident')}
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold underline underline-offset-2"
+              >
+                {getPortalAppUrl('resident')}
+              </a>
+            </p>
+            <p>
+              <strong>Login Mobile:</strong> <code>{issuedCreds.mobile}</code> ·{' '}
+              <strong>Default Password:</strong> <code>{issuedCreds.password}</code>
+            </p>
+            <p className="text-xs text-muted-foreground">
+              The resident can sign in immediately using their mobile number and this default password, and will be prompted to set a personal password on first login.
+            </p>
+          </div>
+        </Alert>
+      ) : null}
 
       <Card>
         <CardHeader>
@@ -385,10 +500,22 @@ export function AdminResidentsPage() {
                             <Badge variant={res.status === 'active' ? 'success' : 'secondary'}>
                               {res.status.replace('_', ' ')}
                             </Badge>
+                            <p className="mt-1 text-[11px] text-muted-foreground">
+                              {res.user_id ? 'Portal login active' : 'No portal login'}
+                            </p>
                           </TableCell>
                           <TableCell className="text-right">
                             {res.status === 'active' ? (
                               <div className="inline-flex flex-wrap justify-end gap-1.5">
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  disabled={provisionPortalMutation.isPending}
+                                  onClick={() => provisionPortalMutation.mutate(res)}
+                                >
+                                  <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                                  {res.user_id ? 'Reset Default Pass' : 'Enable Portal Login'}
+                                </Button>
                                 <Button
                                   size="sm"
                                   variant="outline"
@@ -480,11 +607,33 @@ export function AdminResidentsPage() {
                 <Input id="admit-name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="admit-phone">Mobile Number</Label>
-                <Input id="admit-phone" inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                <Label htmlFor="admit-phone">Mobile Number (Resident Login ID)</Label>
+                <Input
+                  id="admit-phone"
+                  inputMode="numeric"
+                  placeholder="10-digit mobile (e.g., 9876543210)"
+                  value={phone}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setPhone(nextVal);
+                    const normalized = normalizeIndianMobile(nextVal);
+                    if (normalized) {
+                      setDefaultPassword(getDefaultResidentPassword(normalized));
+                    }
+                  }}
+                />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="admit-email">Email (for resident portal)</Label>
+                <Label htmlFor="admit-default-pass">Default Login Password (Min 8 chars)</Label>
+                <Input
+                  id="admit-default-pass"
+                  value={defaultPassword}
+                  placeholder="Auto-filled as Hostel@last4digits"
+                  onChange={(e) => setDefaultPassword(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="admit-email">Email (Optional, for receipts)</Label>
                 <Input id="admit-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
               </div>
               <div className="space-y-1.5">

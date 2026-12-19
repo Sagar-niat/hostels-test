@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '@shared/contexts/AuthContext';
 import { ProtectedPortalRoute } from '@shared/auth/ProtectedPortalRoute';
+import { ChangeDefaultPasswordGate } from '@shared/auth/ChangeDefaultPasswordGate';
 import { SignInPage } from '@shared/auth/SignInPage';
 import { ForgotPasswordPage, ResetPasswordPage } from '@shared/auth/ForgotPasswordPage';
 import { TenantStatusPage, UnauthorizedPage } from '@shared/auth/StatusPages';
@@ -70,13 +71,15 @@ export default function App() {
               <Route path="/tenant-status" element={<TenantStatusPage />} />
 
               <Route element={<ProtectedPortalRoute portal="resident" />}>
-                <Route element={<ResidentMobileShell />}>
-                  <Route index element={<ResidentHomePage />} />
-                  <Route path="attendance" element={<ResidentAttendancePage />} />
-                  <Route path="food" element={<ResidentFoodPage />} />
-                  <Route path="fees" element={<ResidentFeesPage />} />
-                  <Route path="complaints" element={<ResidentComplaintsPage />} />
-                  <Route path="profile" element={<ResidentProfilePage />} />
+                <Route element={<ChangeDefaultPasswordGate />}>
+                  <Route element={<ResidentMobileShell />}>
+                    <Route index element={<ResidentHomePage />} />
+                    <Route path="attendance" element={<ResidentAttendancePage />} />
+                    <Route path="food" element={<ResidentFoodPage />} />
+                    <Route path="fees" element={<ResidentFeesPage />} />
+                    <Route path="complaints" element={<ResidentComplaintsPage />} />
+                    <Route path="profile" element={<ResidentProfilePage />} />
+                  </Route>
                 </Route>
               </Route>
 

@@ -6,6 +6,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { getDefaultRouteForRole, getPortalForRole, hasRolePermission } from '@shared/lib/rbac';
+import { getDefaultResidentPassword, normalizeIndianMobile, residentMobileToAuthEmail } from '@shared/lib/residentAuth';
+import { ChangeDefaultPasswordGate } from '@shared/auth/ChangeDefaultPasswordGate';
 import { SignInPage } from '@shared/auth/SignInPage';
 import { ProtectedPortalRoute } from '@shared/auth/ProtectedPortalRoute';
 import type { AppRole, Tenant, UserRoleAssignment } from '@shared/types/database';
@@ -234,6 +236,51 @@ describe('Phase 1 — RBAC & Portal Isolation', () => {
     await waitFor(() => {
       expect(screen.getByText('Enter a valid email address.')).toBeInTheDocument();
     });
+  });
+
+  it('normalizes Indian mobile numbers and renders resident mobile login + forced password change gate', async () => {
+    expect(normalizeIndianMobile('+91 98765 43210')).toBe('9876543210');
+    expect(normalizeIndianMobile('09876543210')).toBe('9876543210');
+    expect(normalizeIndianMobile('12345')).toBeNull();
+    expect(residentMobileToAuthEmail('+919876543210')).toBe('resident.9876543210@resident.hostelos.local');
+    expect(getDefaultResidentPassword('9876543210')).toBe('Hostel@3210');
+
+    mockUseAuth.mockReturnValue(makeAuthState());
+    const user = userEvent.setup();
+    const qc = new QueryClient();
+
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <SignInPage portal="resident" appTitle="Hostel OS — Resident" appSubtitle="Resident App" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByLabelText('Mobile number')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => {
+      expect(screen.getByText('Enter a valid 10-digit Indian mobile number.')).toBeInTheDocument();
+    });
+
+    mockUseAuth.mockReturnValue(
+      makeAuthState({
+        user: { id: 'u-res-1', user_metadata: { must_change_password: true } } as never,
+      }),
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route element={<ChangeDefaultPasswordGate />}>
+            <Route path="/" element={<div>Resident Dashboard</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText('Change Your Default Password')).toBeInTheDocument();
+    expect(screen.queryByText('Resident Dashboard')).not.toBeInTheDocument();
   });
 
   it('verifies RLS is enabled on all Phase 1 tables and no Aadhaar columns exist', () => {

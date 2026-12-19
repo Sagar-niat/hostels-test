@@ -220,13 +220,35 @@ export function DesktopSidebarShell({
 
         <div className="border-t border-border p-3">
           {!collapsed ? (
-            <div className="mb-2 rounded-lg bg-muted/60 px-3 py-2">
-              <p className="truncate text-xs font-semibold text-foreground">
-                {profile?.full_name || profile?.email || 'Signed in user'}
-              </p>
-              <p className="truncate text-xs text-muted-foreground">
-                {activeRole ? ROLE_LABELS[activeRole.role] : ''}
-              </p>
+            <div className="mb-2 space-y-2 rounded-lg bg-muted/60 px-3 py-2">
+              <div>
+                <p className="truncate text-xs font-semibold text-foreground">
+                  {profile?.full_name || profile?.email || 'Signed in user'}
+                </p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {activeRole ? ROLE_LABELS[activeRole.role] : ''}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 border-t border-border/60 pt-1.5 text-[11px]">
+                {currentPortal === 'super_admin' ? (
+                  <a
+                    href={getPortalAppUrl('admin')}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-medium text-primary hover:underline"
+                  >
+                    Owner App ↗
+                  </a>
+                ) : null}
+                <a
+                  href={getPortalAppUrl('resident')}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-primary hover:underline"
+                >
+                  Resident App ↗
+                </a>
+              </div>
             </div>
           ) : null}
           <Button

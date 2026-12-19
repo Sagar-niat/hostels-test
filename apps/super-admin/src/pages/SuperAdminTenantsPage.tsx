@@ -87,6 +87,11 @@ export function SuperAdminTenantsPage() {
     });
   }, [tenantsQuery.data, statusFilter, searchTerm]);
 
+  const pendingTenants = React.useMemo(
+    () => (tenantsQuery.data ?? []).filter((t) => t.status === 'pending_approval'),
+    [tenantsQuery.data],
+  );
+
   return (
     <div className="space-y-6">
       <div>
@@ -95,6 +100,31 @@ export function SuperAdminTenantsPage() {
           Approve new hostel registrations, suspend delinquent accounts, or reactivate workspaces.
         </p>
       </div>
+
+      {pendingTenants.length > 0 ? (
+        <Alert variant="warning" title={`${pendingTenants.length} hostel registration${pendingTenants.length > 1 ? 's' : ''} awaiting acceptance`}>
+          <div className="mt-2 space-y-2">
+            {pendingTenants.map((pending) => (
+              <div
+                key={pending.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300/70 bg-white/70 px-3 py-2 text-xs text-foreground"
+              >
+                <div>
+                  <span className="font-semibold">{pending.name}</span> ({pending.owner_name} · {pending.contact_email}) — {pending.city}, {pending.state}
+                </div>
+                <Button
+                  size="sm"
+                  disabled={statusMutation.isPending}
+                  onClick={() => statusMutation.mutate({ tenantId: pending.id, status: 'active' })}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Accept &amp; Activate
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Alert>
+      ) : null}
 
       {feedback ? <Alert variant={feedback.type}>{feedback.text}</Alert> : null}
 
@@ -191,6 +221,11 @@ export function SuperAdminTenantsPage() {
                         >
                           {tenant.status.replace('_', ' ')}
                         </Badge>
+                        {tenant.approved_at ? (
+                          <p className="mt-1 text-[11px] text-muted-foreground">
+                            Accepted {formatDateIN(tenant.approved_at)}
+                          </p>
+                        ) : null}
                       </TableCell>
                       <TableCell>{formatDateIN(tenant.created_at)}</TableCell>
                       <TableCell className="text-right">
@@ -204,7 +239,7 @@ export function SuperAdminTenantsPage() {
                               }
                             >
                               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                              Approve
+                              Accept &amp; Approve
                             </Button>
                           ) : null}
                           {tenant.status === 'active' ? (
