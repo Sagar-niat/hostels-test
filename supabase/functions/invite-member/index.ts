@@ -24,6 +24,48 @@ function residentMobileToAuthEmail(mobile10: string): string {
   return `resident.${mobile10}@resident.hostelos.local`;
 }
 
+async function ensureTenantRole(
+  supabaseAdmin: ReturnType<typeof createClient>,
+  params: {
+    userId: string;
+    tenantId: string;
+    branchId: string | null;
+    role: string;
+    grantedBy: string | null;
+  },
+) {
+  const { data: existing, error: findErr } = await supabaseAdmin
+    .from('user_roles')
+    .select('id')
+    .eq('user_id', params.userId)
+    .eq('tenant_id', params.tenantId)
+    .eq('role', params.role)
+    .maybeSingle();
+
+  if (findErr) throw findErr;
+
+  if (existing?.id) {
+    const { error: updErr } = await supabaseAdmin
+      .from('user_roles')
+      .update({
+        branch_id: params.branchId,
+        is_active: true,
+      })
+      .eq('id', existing.id);
+    if (updErr) throw updErr;
+  } else {
+    const { error: insErr } = await supabaseAdmin.from('user_roles').insert({
+      user_id: params.userId,
+      tenant_id: params.tenantId,
+      branch_id: params.branchId,
+      role: params.role,
+      is_active: true,
+      granted_by: params.grantedBy,
+    });
+    if (insErr) throw insErr;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -123,7 +165,6 @@ Deno.serve(async (req) => {
       if (created?.user) {
         userId = created.user.id;
       } else {
-        // Resolve existing user by deterministic auth email or resident record
         if (resident_id) {
           const { data: existingResident } = await supabaseAdmin
             .from('residents')
@@ -151,7 +192,7 @@ Deno.serve(async (req) => {
         if (!userId) {
           const { data: listed } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
           const matched = listed?.users?.find(
-            (u) => u.email?.toLowerCase() === authEmail || u.phone === `+91${mobile10}` || u.phone === mobile10,
+            (u) => u.email?.toLowerCase() === authEmail || u.phone === `+91${mobile10}` || u.phone === `91${mobile10}` || u.phone === mobile10,
           );
           if (matched) userId = matched.id;
         }
@@ -183,7 +224,7 @@ Deno.serve(async (req) => {
         }
       }
 
-      await supabaseAdmin.from('profiles').upsert(
+      const { error: profileErr } = await supabaseAdmin.from('profiles').upsert(
         {
           id: userId,
           email: contactEmail || authEmail,
@@ -194,25 +235,23 @@ Deno.serve(async (req) => {
         },
         { onConflict: 'id' },
       );
+      if (profileErr) throw profileErr;
 
-      await supabaseAdmin.from('user_roles').upsert(
-        {
-          user_id: userId,
-          tenant_id,
-          branch_id: branch_id ?? null,
-          role: 'resident',
-          is_active: true,
-          granted_by: callerUserId,
-        },
-        { onConflict: 'user_id,tenant_id,role' },
-      );
+      await ensureTenantRole(supabaseAdmin, {
+        userId,
+        tenantId: tenant_id,
+        branchId: branch_id ?? null,
+        role: 'resident',
+        grantedBy: callerUserId,
+      });
 
       if (resident_id) {
-        await supabaseAdmin
+        const { error: resLinkErr } = await supabaseAdmin
           .from('residents')
           .update({ user_id: userId })
           .eq('id', resident_id)
           .eq('tenant_id', tenant_id);
+        if (resLinkErr) throw resLinkErr;
       }
 
       await supabaseAdmin.from('audit_logs').insert({
@@ -254,17 +293,13 @@ Deno.serve(async (req) => {
       );
     }
 
-    await supabaseAdmin.from('user_roles').upsert(
-      {
-        user_id: inviteData.user.id,
-        tenant_id,
-        branch_id: branch_id ?? null,
-        role,
-        is_active: true,
-        granted_by: callerUserId,
-      },
-      { onConflict: 'user_id,tenant_id,role' },
-    );
+    await ensureTenantRole(supabaseAdmin, {
+      userId: inviteData.user.id,
+      tenantId: tenant_id,
+      branchId: branch_id ?? null,
+      role,
+      grantedBy: callerUserId,
+    });
 
     return new Response(JSON.stringify({ user_id: inviteData.user.id }), {
       status: 200,
